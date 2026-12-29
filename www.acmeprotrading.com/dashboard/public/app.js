@@ -599,10 +599,17 @@ navLinks.forEach(link => {
     link.classList.add('active');
     
     const page = link.dataset.page;
-    loadPage(page);
     apiLog('PAGE_NAVIGATION', { page });
+    loadPage(page);
   });
 });
+
+// Clears this user's session data (keeps the theme), then opens the login page.
+function logoutUser() {
+  ['userData', 'adminToken', 'fxHoldings', 'fxConversions', 'kycStatus', 'imgUrl', 'ct', 'apiLogs']
+    .forEach(key => localStorage.removeItem(key));
+  window.location.href = '/login.html';
+}
 
 function loadPage(page) {
   switch (page) {
@@ -654,6 +661,9 @@ function loadPage(page) {
       break;
     case 'pnl-calendar':
       renderPnLCalendarPage();
+      break;
+    case 'logout':
+      logoutUser();
       break;
     case 'more':
       renderMorePage();
@@ -873,6 +883,7 @@ async function renderProfitHistoryPage() {
 // come from the user's own data; nothing here fabricates balances or profit.
 
 const fxIcons = {
+  logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line>',
   eye: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle>',
   eyeOff: '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"></path><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"></path><line x1="1" y1="1" x2="23" y2="23"></line>',
   info: '<circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line>',
@@ -1576,7 +1587,7 @@ function renderMorePage() {
     { label: 'User', items: [{ t: 'Deposit', i: 'deposit', p: 'fund-account' }, { t: 'Withdrawal', i: 'withdraw', p: 'withdrawal' }, { t: 'Transaction History', i: 'history', p: 'profit-history' }] },
     { label: 'Trade', items: [{ t: 'Trade', i: 'trade', p: 'trade' }, { t: 'Investment Plans', i: 'plans', p: 'investment-plans' }, { t: 'Live Trade', i: 'live', p: 'live-stream' }, { t: 'P&amp;L Calendar', i: 'calendar', p: 'pnl-calendar' }, { t: 'Convert', i: 'convert', p: 'converter' }, { t: 'Market', i: 'trade', p: 'market' }] },
     { label: 'Promotions', items: [{ t: 'Referral', i: 'user', p: 'referrals' }, { t: 'Reward Center', i: 'crown', p: 'rewards' }] },
-    { label: 'Other', items: [{ t: 'Settings', i: 'settings', p: 'profile' }] }
+    { label: 'Other', items: [{ t: 'Settings', i: 'settings', p: 'profile' }, { t: 'Logout', i: 'logout', p: 'logout' }] }
   ];
   content.innerHTML = `<div class="fx-page">${sections.map(s => `<section class="more-section"><h2 class="more-label">${s.label}</h2><div class="more-grid">${s.items.map(it => `<button class="more-tile" data-goto="${it.p}">${fxIcon(it.i)}<span>${it.t}</span></button>`).join('')}</div></section>`).join('')}</div>`;
   content.querySelectorAll('[data-goto]').forEach(el => el.addEventListener('click', () => fxGo(el.dataset.goto)));

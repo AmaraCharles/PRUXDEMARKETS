@@ -1975,8 +1975,7 @@ html, body {
                         <span>Profit History</span>
                         <span style="font-size:13px;margin-left:2px;">💰</span>
                     </a>
-                    <!-- Clears this user's session, then opens the login page (skips the in-app router) -->
-                    <a href="/login.html" class="nav-link" onclick="event.stopImmediatePropagation(); ['userData','adminToken','fxHoldings','fxConversions','kycStatus','imgUrl','ct','apiLogs'].forEach(k => localStorage.removeItem(k));">
+                    <a href="#logout" class="nav-link" data-page="logout">
                         <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                             <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
                             <polyline points="16 17 21 12 16 7"></polyline>
