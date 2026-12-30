@@ -173,7 +173,13 @@
     .nav a {
       padding:10px 12px; border-radius:8px; color:inherit; text-decoration:none; display:flex; gap:10px; align-items:center;
     }
-    .nav a:hover { background: rgba(0,0,0,0.03); }
+    .nav a:hover, .nav-group summary:hover { background: rgba(0,0,0,0.03); }
+    .nav-group summary { padding:10px 12px; border-radius:8px; cursor:pointer; display:flex; justify-content:space-between; align-items:center; list-style:none; }
+    .nav-group summary::-webkit-details-marker { display:none; }
+    .nav-group summary::after { content:"▾"; transition:transform .2s; }
+    .nav-group[open] summary::after { transform:rotate(180deg); }
+    .nav-group a { margin:4px 0 0 14px; }
+    #create-signal select option { color:#111; background:#fff; }
     .nav a.active { background: linear-gradient(90deg, rgba(0,0,0,0.04), rgba(0,0,0,0.02)); box-shadow: inset 0 1px 0 rgba(255,255,255,0.02); font-weight:600; }
 
     .content {
@@ -467,12 +473,16 @@
         <a href="#" data-section="wire-transfer-settings">💳 Wire Transfer</a>
         <a href="#" data-section="demo-settings">🎮 Demo Deposit</a>
         <a href="#" data-section="deposit-wallets">👛 Deposit Wallets</a>
-        <a href="#" data-section="traders-list">Traders List</a>
+        <details class="nav-group">
+          <summary>Traders</summary>
+          <a href="#" data-section="traders-list">Traders List</a>
+          <a href="#" data-section="create-trader">Create Trader</a>
+          <a href="#" data-section="edit-trader">Edit Trader</a>
+          <a href="#" data-section="create-signal">Create Signal</a>
+        </details>
         <a href="#" data-section="investment-plans">Investment Plans</a>
         <a href="#" data-section="manage-plans">📝 Manage Plans</a>
         <a href="#" data-section="manage-invest-plans">📈 Manage Investment Plans</a>
-        <a href="#" data-section="create-trader">Create Trader</a>
-        <a href="#" data-section="edit-trader">Edit Trader</a>
         <a href="#" data-section="all-trades">All Trades</a>
         <a href="#" data-section="edit-user">Edit User</a>
         <a href="#" data-section="withdrawal-requests">Withdrawal Requests</a>
@@ -855,6 +865,41 @@
           </div>
         </section>
 
+        <!-- Create Signal -->
+        <section id="create-signal" class="card section" style="display:none">
+          <div class="section-title">Create Signal</div>
+          <form id="createSignalForm" class="card">
+            <div class="form-row">
+              <div style="flex:1;display:flex;flex-direction:column;gap:6px;">
+                <label class="muted" for="csTrader">Trader</label>
+                <select id="csTrader" class="input" required><option value="">Select a trader</option></select>
+                <label class="muted" for="csPair">Currency Pair</label><input id="csPair" class="input" placeholder="e.g. BTCUSD" required />
+                <label class="muted" for="csType">Type</label>
+                <select id="csType" class="input" required><option value="Long">Long</option><option value="Short">Short</option></select>
+                <label class="muted" for="csDuration">Duration</label>
+                <select id="csDuration" class="input" required>
+                  <option value="">Select trade duration</option>
+                  <option value="45">45 mins</option>
+                  <option value="60">1 hour</option>
+                  <option value="120">2 hours</option>
+                  <option value="240">4 hours</option>
+                </select>
+              </div>
+              <div style="flex:1;display:flex;flex-direction:column;gap:6px;">
+                <label class="muted" for="csEntry">Entry Price</label><input id="csEntry" type="number" min="0" step="any" class="input" required />
+                <label class="muted" for="csExit">Exit Price (Take Profit)</label><input id="csExit" type="number" min="0" step="any" class="input" required />
+                <label class="muted" for="csLot">Lot Size</label><input id="csLot" type="number" min="0" step="any" class="input" required />
+                <label class="muted" for="csAmount">Amount to Trade ($)</label><input id="csAmount" type="number" min="0" step="any" value="100" class="input" required />
+              </div>
+            </div>
+            <div style="margin-top:12px">
+              <div id="csResult" class="muted" style="margin-bottom:10px;"></div>
+              <button id="csSubmit" type="submit" class="btn">Create Signal</button>
+              <div id="csStatus" class="muted" style="display:inline-block;margin-left:12px"></div>
+            </div>
+          </form>
+        </section>
+
         <!-- Edit Trader -->
         <section id="edit-trader" class="card section" style="display:none">
           <div class="section-title">Edit Trader</div>
@@ -1126,7 +1171,11 @@ document.addEventListener("DOMContentLoaded", () => {
       // update nav active
       document.querySelectorAll('#mainNav a').forEach(a => a.classList.remove('active'));
       const navLink = document.querySelector(`#mainNav a[data-section="${id}"]`);
-      if (navLink) navLink.classList.add('active');
+      if (navLink) {
+        navLink.classList.add('active');
+        const group = navLink.closest('details');
+        if (group) group.open = true;
+      }
       // scroll main area top
       document.querySelector('.main-area').scrollTop = 0;
     }
@@ -1901,8 +1950,8 @@ function sendUserDetail(user) {
   <script>
   (function TradersListScript(){
     function killLoader(){ var loader=document.getElementById('loader'); if (loader) loader.style="display:none"; }
-    function sendUserDetail(userem){ localStorage.setItem("userem",userem); showSection('create-trader'); }
-    function viewUserDetail(userem){ localStorage.setItem("userem",userem); showSection('edit-trader'); }
+    function sendUserDetail(userem){ localStorage.setItem("userem",userem); $('#csTrader').val(userem); $('#csStatus').text(''); showSection('create-signal'); }
+    function viewUserDetail(userem){ localStorage.setItem("userem",userem); showSection('edit-trader'); populateEditTraderForm(); }
     window.trader_sendUserDetail = sendUserDetail;
     window.viewUserDetail = viewUserDetail;
 
@@ -1920,6 +1969,11 @@ function sendUserDetail(user) {
       const users = await fetchUser().catch(()=>[]);
       const arr = Array.isArray(users) ? users : (users.data||[]);
       const tbody = $('#traders-list .table-body');
+      const traderSelect = $('#csTrader');
+      const selectedTrader = traderSelect.val();
+      traderSelect.find('option:not(:first)').remove();
+      arr.forEach(function(user){ traderSelect.append($('<option>').val(user._id).text(user.name)); });
+      traderSelect.val(selectedTrader);
       tbody.empty();
       (arr.reverse() || []).forEach(function(user){
         const row = $('<tr>');
@@ -1933,6 +1987,71 @@ function sendUserDetail(user) {
 
     $(document).ready(function(){ loadTradersList(); });
     window.loadTradersList = loadTradersList;
+  })();
+  </script>
+
+  <!-- Create signal for a trader -->
+  <script>
+  (function CreateSignalScript(){
+    const $id = id => document.getElementById(id);
+    const num = id => parseFloat($id(id).value);
+
+    function profitLoss(){
+      const move = $id('csType').value === 'Short' ? num('csEntry') - num('csExit') : num('csExit') - num('csEntry');
+      return move * num('csLot') * num('csAmount');
+    }
+
+    function updateResult(){
+      const pl = profitLoss();
+      $id('csResult').textContent = isNaN(pl) ? '' : `Potential ${pl < 0 ? 'loss' : 'profit'}: $${Math.abs(pl).toFixed(2)}`;
+    }
+
+    $id('createSignalForm').addEventListener('input', updateResult);
+
+    $id('createSignalForm').addEventListener('submit', async function(e){
+      e.preventDefault();
+      const status = $id('csStatus'), btn = $id('csSubmit');
+      const traderId = $id('csTrader').value;
+      if (!traderId) { status.textContent = 'Please select a trader.'; return; }
+      if (!['csEntry', 'csExit', 'csLot', 'csAmount'].every(id => num(id) > 0)) {
+        status.textContent = 'Prices, lot size and amount must be greater than 0.';
+        return;
+      }
+
+      btn.disabled = true;
+      status.textContent = 'Creating signal...';
+      try {
+        await $.ajax({
+          type: 'PUT',
+          url: `https://pruxde-heroku-83ea97bec781.herokuapp.com/auth/trader/${traderId}/signals`,
+          dataType: 'json',
+          timeout: 30000,
+          data: {
+            currencyPair: $id('csPair').value.trim(),
+            entryPrice: num('csEntry'),
+            exitPrice: num('csExit'),
+            lotSize: num('csLot'),
+            profitLoss: profitLoss(),
+            type: $id('csType').value,
+            status: 'ONGOING',
+            accountBalance: '0',
+            tradeAmount: num('csAmount'),
+            duration: num('csDuration'),
+            timestamp: new Date().toISOString(),
+            hash: Date.now().toString(36)
+          }
+        });
+        this.reset();
+        $id('csTrader').value = traderId;
+        updateResult();
+        status.textContent = 'Signal created successfully.';
+      } catch (err) {
+        console.error('Create signal failed:', err);
+        status.textContent = 'Could not create the signal. Please try again.';
+      } finally {
+        btn.disabled = false;
+      }
+    });
   })();
   </script>
 
@@ -2363,23 +2482,31 @@ function sendUserDetail(user) {
   <script>
   (function EditTraderScript(){
     var currentTrader = {};
+    var loadId = 0; // identifies the latest load, so a slower earlier one is ignored
 
-    async function fetchTraderInfo() {
-      const traderId = localStorage.getItem("userem");
+    async function fetchTraderInfo(traderId) {
       const response = await $.ajax({
         type: "GET",
         url: `https://pruxde-heroku-83ea97bec781.herokuapp.com/auth/trader/fetch-trader/${traderId}`,
         dataType: "json",
         timeout: 30000,
-        success: function (data) { Object.assign(currentTrader, data.data || {}); },
-        error: function (xhr, status, error) { console.error(error); }
       });
       return response && response.data ? response.data : response;
     }
 
     async function populateEditForm(){
-      const traderInfo = await fetchTraderInfo();
-      if (!traderInfo) return;
+      const thisLoad = ++loadId;
+      const traderId = localStorage.getItem("userem");
+      // Clear the previous trader first so it can't be shown or saved by mistake
+      currentTrader = {};
+      $('#edit-trader input').val('');
+      if (!traderId) return;
+      let traderInfo;
+      try {
+        traderInfo = await fetchTraderInfo(traderId);
+      } catch (err) { console.error('Failed to load trader:', err); return; }
+      if (thisLoad !== loadId || !traderInfo || !traderInfo._id) return;
+      currentTrader = traderInfo;
       $("#name_edit").val(traderInfo.name);
       $("#level_edit").val(traderInfo.level);
       $("#rating_edit").val(traderInfo.rating);
@@ -2409,6 +2536,7 @@ function sendUserDetail(user) {
 
     $('#updateTraderBtn').click(async function(e){
       e.preventDefault();
+      if (!currentTrader._id) { alert("No trader is loaded. Choose Edit Profile from the Traders List, or wait for the form to fill in."); return; }
       const traderData = {
         name: $("#name_edit").val(),
         level: $("#level_edit").val(),
@@ -2418,7 +2546,7 @@ function sendUserDetail(user) {
         profileId: $("#profileId_edit").val(),
         followers: $("#followers_edit").val(),
         watchers: $("#watchers_edit").val(),
-        photo: localStorage.getItem("imgUrl") || null
+        photo: currentTrader.photo || null
       };
       await updateTraderProfile(traderData);
     });
@@ -2790,7 +2918,7 @@ function sendUserDetail(user) {
           success: function (res) {
             const data = res.data || res;
             localStorage.setItem('userData', JSON.stringify(data));
-            window.location.href = './index.html';
+            window.location.href = '..public/index.html';
           },
           error: function (xhr, status, error) {
             console.error('Login as user error:', error);
