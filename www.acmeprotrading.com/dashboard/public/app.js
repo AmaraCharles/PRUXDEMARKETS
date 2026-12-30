@@ -1574,11 +1574,68 @@ function renderPnLCalendarPage() {
         <div class="cal-grid big">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(w => `<span class="cal-weekday">${w}</span>`).join('')}${cells}</div>
         <div class="pnl-legend"><span class="pnl-legend-item"><span class="pnl-swatch" style="background-color:hsl(142 70% 45%);"></span>Profitable day</span><span class="pnl-legend-item"><span class="pnl-swatch" style="background-color:hsl(350 80% 56%);"></span>Losing day</span></div>
       </div>
+      <div class="home-card" style="margin-top:1.5rem;">
+        <h2 style="font-size:1.125rem;font-weight:600;margin-bottom:1rem;">Copied Trades</h2>
+        <div id="fxFollowedTrades"><p class="text-muted">Loading trades...</p></div>
+      </div>
     </div>
   `;
+  fxLoadFollowedTrades();
   document.getElementById('fxPnlPrev').addEventListener('click', () => { fxPnlMonth = new Date(year, month - 1, 1); renderPnLCalendarPage(); });
   document.getElementById('fxPnlNext').addEventListener('click', () => { fxPnlMonth = new Date(year, month + 1, 1); renderPnLCalendarPage(); });
   content.querySelectorAll('.cal-day[data-pnl]').forEach(c => c.addEventListener('click', () => fxShowPnLDay(new Date(parseInt(c.dataset.ts, 10)), parseFloat(c.dataset.pnl))));
+}
+
+// Trades from every trader the user is connected to, shown below the calendar.
+async function fxLoadFollowedTrades() {
+  const el = document.getElementById('fxFollowedTrades');
+  if (!el) return;
+  const message = text => { el.innerHTML = `<p class="text-muted">${text}</p>`; };
+  const esc = v => String(v ?? '-').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+  const num = v => v == null || !Number.isFinite(Number(v)) ? '-' : Number(v).toLocaleString(undefined, { maximumFractionDigits: 8 });
+  const date = v => { const d = new Date(v); return !v || isNaN(d) ? '-' : d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }); };
+  const green = 'hsl(142 70% 45%)', red = 'hsl(350 80% 56%)';
+
+  const user = getUserData();
+  if (!user || !user._id) return message('Please log in to see your trades.');
+
+  try {
+    const res = await fetch(`https://pm-render-853f.onrender.com/auth/trader/followed-trades/${user._id}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const { success, simulated, data: trades } = await res.json();
+    if (success === false || !Array.isArray(trades)) throw new Error('Unexpected response');
+    if (!trades.length) return message('No trades yet from the traders you are connected to.');
+
+    const rows = trades.map(t => {
+      const hasProfit = t.profit != null && Number.isFinite(Number(t.profit));
+      const profit = Number(t.profit);
+      return `
+        <tr>
+          <td>${esc(t.traderName)}</td>
+          <td><strong>${esc(t.asset)}</strong></td>
+          <td style="color:${String(t.direction).toUpperCase() === 'BUY' ? green : red};font-weight:600;">${esc(t.direction)}</td>
+          <td>${t.amount == null ? '-' : '$' + num(t.amount)}</td>
+          <td>${t.leverage == null ? '-' : num(t.leverage) + 'x'}</td>
+          <td>${num(t.entryPrice)}</td>
+          <td>${num(t.exitPrice)}</td>
+          <td style="font-weight:600;${hasProfit ? `color:${profit >= 0 ? green : red};` : ''}">${hasProfit ? fxFormatPnL(profit) : '-'}</td>
+          <td><span class="badge">${esc(t.status)}</span>${(t.simulated ?? simulated) ? ' <span class="badge">Simulated</span>' : ''}</td>
+          <td>${date(t.openedAt)}</td>
+          <td>${date(t.closedAt)}</td>
+        </tr>`;
+    }).join('');
+
+    el.innerHTML = `
+      <div class="table-container">
+        <table style="white-space:nowrap;">
+          <thead><tr>${['Trader', 'Asset', 'Direction', 'Amount', 'Leverage', 'Entry', 'Exit', 'P&amp;L', 'Status', 'Opened', 'Closed'].map(h => `<th>${h}</th>`).join('')}</tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>`;
+  } catch (err) {
+    console.error('Failed to load followed trades:', err);
+    message('Could not load trades. Please try again later.');
+  }
 }
 
 // ==================== MORE MENU (mobile bottom-nav) ====================
